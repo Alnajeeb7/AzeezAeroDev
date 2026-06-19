@@ -1,0 +1,649 @@
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import Lenis from "lenis";
+import {
+  ArrowUpRight, Mail, Linkedin, Github, FileText, Rocket,
+  Wind, Cpu, BookOpen, ChevronDown, Menu, X, MapPin,
+} from "lucide-react";
+import {
+  motion, useReducedMotion, useScroll, useSpring, useTransform,
+} from "motion/react";
+import { RotatingCuboid } from "./components/RotatingCuboid";
+
+const heroVideo = "/draft_01.mp4";
+const heroImage = "/image1.jpeg";
+
+const navItems = [
+  { label: "About",    href: "#about"    },
+  { label: "Skills",   href: "#skills"   },
+  { label: "Projects", href: "#projects" },
+  { label: "Research", href: "#research" },
+  { label: "Contact",  href: "#contact"  },
+];
+
+const stats = [
+  { value: "9.0+", label: "CGPA" },
+  { value: "4",    label: "Research Projects" },
+  { value: "3",    label: "Internships" },
+];
+
+const skillGroups = [
+  {
+    icon: Wind,
+    title: "Aerodynamics",
+    summary: "Flow analysis, performance prediction, and validation.",
+    items: [
+      "CFD setup, mesh strategy, and solver validation",
+      "Airfoil analysis, drag breakdown, and lift optimisation",
+      "Wind tunnel correlation and boundary-layer studies",
+      "Flight mechanics and aircraft performance estimation",
+    ],
+  },
+  {
+    icon: Cpu,
+    title: "Simulation & Tools",
+    summary: "Production-grade modelling and engineering workflows.",
+    items: [
+      "ANSYS Fluent, OpenFOAM, and geometry prep",
+      "MATLAB for parametric sweeps and post-processing",
+      "Python for automation, plots, and data reduction",
+      "SolidWorks / CATIA for flow-facing design iterations",
+    ],
+  },
+  {
+    icon: BookOpen,
+    title: "Programming",
+    summary: "Clean, analytical, and automation-friendly code.",
+    items: [
+      "Python for scientific workflows and scripting",
+      "MATLAB for numerical methods and modelling",
+      "Data analysis, reporting, and reproducible notebooks",
+      "Technical communication with concise engineering narratives",
+    ],
+  },
+];
+
+const projects = [
+  {
+    title: "Python-based Visualization Tool for Equation of State Models",
+    description: "Developed a modular Python application that integrates multiple EOS formulations with a material database and a unified GUI for validating analytical and experimental data.",
+    tools: ["Python", "matplotlib", "PyQt", "SQLite"],
+    outcome: "Unified visualization and EOS engine reduced validation time by consolidating analytical and experimental workflows and enabling easy addition of new EOS formulations.",
+  },
+  {
+    title: "Decay Characteristics of Sonic Jets with Modified Chevrons",
+    description: "Experimental and numerical study of jet decay and acoustics for multiple nozzle geometries (baseline circular, chevron, square, square-notched) using wind-tunnel tests and CFD.",
+    tools: ["Experimental Testing", "Python Automation", "ANSYS Fluent", "FW-H Acoustic Model"],
+    outcome: "Square Notched Nozzle showed fastest centreline velocity decay and largest low-frequency noise reduction; CFD trends matched experiments.",
+  },
+  {
+    title: "Mixed-Compression Supersonic Intake — Design & Optimization",
+    description: "Designed a mixed-compression intake for M=2.2 and optimised shock interactions via wedge analysis, Theta–Beta–Mach validation, cowl deflection and boundary-layer bleeding.",
+    tools: ["ANSYS Fluent", "Shock Analysis", "Mesh Refinement", "Parametric Studies"],
+    outcome: "Optimised cowl deflection (~5°) and a 4 mm bleed duct improved pressure recovery and shock stability.",
+  },
+  {
+    title: "Multirole Fighter Aircraft — Conceptual & Structural Design",
+    description: "Two-phase aircraft design project covering preliminary sizing, aerodynamic analyses, structural checks, and a complete 3D model integrating propulsion and landing gear.",
+    tools: ["Autodesk Fusion", "ANSYS", "Preliminary Sizing", "Schrenk's Approximation"],
+    outcome: "Produced a validated conceptual configuration with aerodynamic and structural assessments, selecting a twin-engine layout and NACA 64A006 section.",
+  },
+  {
+    title: "Aeromodelling — RC Payload Delivery Aircraft",
+    description: "Team project to design, build and operate an RC aircraft capable of carrying and accurately releasing a specified payload under open-field wind conditions.",
+    tools: ["Aircraft Design", "Flight Testing", "Stability Analysis"],
+    outcome: "Delivered a robust payload-capable RC aircraft meeting dimensional and payload constraints with stable behaviour in natural wind.",
+  },
+];
+
+const experience = [
+  {
+    role: "Research Intern — Free Jet Facility",
+    org: "Madras Institute of Technology (Anna University), Chennai",
+    period: "2024",
+    points: [
+      "Carried out wind-tunnel tests on multiple nozzle geometries and measured centreline velocity decay using a pitot-static probe and 3D traverse.",
+      "Developed Python automation for large-scale experimental data conversion, processing and plotting to accelerate analysis.",
+      "Performed CFD in ANSYS Fluent and applied the FW-H acoustic analogy to correlate noise trends with experimental observations.",
+    ],
+  },
+  {
+    role: "Supersonic Intake Researcher",
+    org: "Aerodynamics Research Project",
+    period: "2023 – 2024",
+    points: [
+      "Led CFD design iterations for a mixed-compression intake at M=2.2 using wedge shock theory and Theta–Beta–Mach validation.",
+      "Optimised cowl deflection (1°–6° sweep) and investigated boundary-layer bleeding; identified ~5° and a 4 mm bleed as near-optimal trade-offs.",
+      "Adopted a targeted mesh strategy with local refinement to capture shock–boundary layer interactions and validated pressure-recovery trends.",
+    ],
+  },
+  {
+    role: "Aircraft Design Project Lead",
+    org: "Student Aerospace Society / ADP I & II",
+    period: "2023 – 2024",
+    points: [
+      "Managed the two-phase conceptual and preliminary design of a multirole fighter, including mission sizing, weight estimation and engine selection.",
+      "Performed aerodynamic sizing (Schrenk's Approximation), airfoil selection (NACA 64A006) and structural checks using Autodesk Fusion and ANSYS.",
+      "Integrated propulsion, landing gear and structural subsystems into a full 3D model and validated performance metrics across the flight envelope.",
+    ],
+  },
+];
+
+/* ─── helpers ─────────────────────────────────────────── */
+
+function ScrambleText({ text }: { text: string }) {
+  const [displayed, setDisplayed] = useState(text.split("").map(() => " ").join(""));
+  const ref = useRef<HTMLSpanElement>(null);
+  const hasRun = useRef(false);
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const obs = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting || hasRun.current) return;
+      hasRun.current = true; obs.disconnect();
+      let iter = 0;
+      const iv = setInterval(() => {
+        setDisplayed(text.split("").map((c, i) => {
+          if (c === " ") return " ";
+          if (i < iter) return c;
+          return chars[Math.floor(Math.random() * 26)];
+        }).join(""));
+        iter += 0.4;
+        if (iter >= text.length) { setDisplayed(text); clearInterval(iv); }
+      }, 40);
+    }, { threshold: 1.0 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  return <span ref={ref}>{displayed}</span>;
+}
+
+function SectionHeader({ idx, eyebrow, title, description }: {
+  idx: string; eyebrow: string; title: string; description?: string;
+}) {
+  return (
+    <div className="max-w-3xl">
+      <div className="flex items-center gap-3 text-[0.65rem] font-semibold uppercase tracking-[0.32em] text-slate-400">
+        <span className="h-px w-8 bg-gradient-to-r from-cyan-300 to-violet-300" />
+        {eyebrow}
+        <span className="ml-auto font-mono text-slate-600">0{idx}</span>
+      </div>
+      <h2 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl leading-[1.1]">{title}</h2>
+      {description && <p className="mt-4 max-w-2xl text-base leading-7 text-slate-400 sm:text-lg">{description}</p>}
+    </div>
+  );
+}
+
+/* ─── Mac Window Controls ─────────────────────────────── */
+function MacControls({ title }: { title: string }) {
+  return (
+    <div className="relative flex items-center justify-between gap-4 border-b border-white/8 pb-5 mb-6">
+      <div className="flex items-center gap-2">
+        <span className="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ff5f57] shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_1px_2px_rgba(0,0,0,0.35)]" />
+        <span className="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#febc2e] shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_1px_2px_rgba(0,0,0,0.35)]" />
+        <span className="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#28c840] shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_1px_2px_rgba(0,0,0,0.35)]" />
+      </div>
+      <div className="absolute left-1/2 -translate-x-1/2 text-[0.65rem] font-semibold uppercase tracking-[0.34em] text-slate-500">
+        {title}
+      </div>
+    </div>
+  );
+}
+
+/* ─── Horizontal Scroll Section ───────────────────────── */
+function HorizontalSection({
+  id, sectionName, panels,
+}: {
+  id: string;
+  sectionName: string;
+  panels: ReactNode[];
+}) {
+  const total = panels.length;
+  const stickyRef = useRef<HTMLDivElement>(null);
+  const trackRef  = useRef<HTMLDivElement>(null);
+
+  // The outer div is (total * 100vh) tall so we get total-1 "scroll steps"
+  const { scrollYProgress } = useScroll({
+    target: stickyRef,
+    offset: ["start start", "end end"],
+  });
+
+  // map 0→1 scroll progress to 0→-(total-1)*100vw translation
+  const xTranslate = useTransform(
+    scrollYProgress,
+    [0, 1],
+    ["0vw", `-${(total - 1) * 100}vw`]
+  );
+
+  return (
+    // Outer wrapper: tall enough to drive the sticky scroll
+    <div
+      id={id}
+      ref={stickyRef}
+      style={{ height: `${total * 100}vh` }}
+      className="relative"
+    >
+      {/* Sticky container — one viewport tall */}
+      <div className="sticky top-0 h-screen overflow-hidden">
+        {/* Horizontal track */}
+        <motion.div
+          ref={trackRef}
+          style={{ x: xTranslate }}
+          className="flex h-full"
+          // each panel is exactly 100vw wide
+        >
+          {panels.map((panel, i) => (
+            <div
+              key={i}
+              className="flex h-full w-screen flex-none items-center justify-center px-4 py-20 sm:px-6 lg:px-8 bg-[#050608]"
+            >
+              {/* Mac window shell */}
+              <div className="w-full max-w-5xl overflow-hidden rounded-[42px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.025))] p-5 shadow-[0_30px_90px_rgba(0,0,0,0.32)] backdrop-blur-2xl sm:p-7 lg:p-8">
+                <div className="rounded-[34px] border border-white/8 bg-[#0a0c10]/80 p-5 sm:p-6 lg:p-7">
+                  <MacControls title={`${sectionName} — ${i + 1}/${total}`} />
+                  {panel}
+                </div>
+              </div>
+            </div>
+          ))}
+        </motion.div>
+
+        {/* Progress dots — bottom center */}
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
+          {panels.map((_, i) => {
+            // derive active index from scrollYProgress reactively
+            return (
+              <ProgressDot
+                key={i}
+                index={i}
+                total={total}
+                scrollYProgress={scrollYProgress}
+              />
+            );
+          })}
+        </div>
+
+        {/* Scroll hint on first panel */}
+        <ScrollHint scrollYProgress={scrollYProgress} total={total} />
+      </div>
+    </div>
+  );
+}
+
+function ProgressDot({
+  index, total, scrollYProgress,
+}: {
+  index: number; total: number; scrollYProgress: any;
+}) {
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    return scrollYProgress.on("change", (v: number) => {
+      const step = 1 / (total - 1);
+      const cur = Math.round(v / step);
+      setActive(cur === index);
+    });
+  }, [index, total, scrollYProgress]);
+
+  return (
+    <span
+      className={`rounded-full transition-all duration-300 ${
+        active ? "w-6 h-1.5 bg-white/80" : "w-1.5 h-1.5 bg-white/20"
+      }`}
+    />
+  );
+}
+
+function ScrollHint({ scrollYProgress, total }: { scrollYProgress: any; total: number }) {
+  const [show, setShow] = useState(true);
+  useEffect(() => {
+    return scrollYProgress.on("change", (v: number) => setShow(v < 1 / (total - 1) * 0.3));
+  }, [scrollYProgress, total]);
+  if (!show) return null;
+  return (
+    <div className="absolute bottom-8 right-8 flex items-center gap-2 text-white/30 text-[0.6rem] uppercase tracking-[0.3em]">
+      scroll
+      <motion.div
+        animate={{ x: [0, 5, 0] }}
+        transition={{ repeat: Infinity, duration: 1.4, ease: "easeInOut" }}
+      >
+        →
+      </motion.div>
+    </div>
+  );
+}
+
+/* ─── Card components ─────────────────────────────────── */
+
+function SkillCard({ icon: Icon, title, summary, items }: (typeof skillGroups)[number]) {
+  const c = title === "Aerodynamics" ? "#67e8f9" : title === "Simulation & Tools" ? "#e2e8f0" : "#c4b5fd";
+  const rail = title === "Aerodynamics" ? "from-cyan-300/80" : title === "Simulation & Tools" ? "from-slate-200/80" : "from-violet-300/80";
+  return (
+    <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03))] p-7 backdrop-blur-2xl">
+      <div className={`pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${rail} to-transparent`} />
+      <div className="flex items-center gap-4 mb-5">
+        <div className="flex h-12 w-12 items-center justify-center rounded-[18px] border border-white/10 bg-white/10">
+          <Icon className="h-5 w-5" style={{ color: c }} />
+        </div>
+        <div>
+          <h3 className="text-base font-semibold text-white">{title}</h3>
+          <p className="text-xs text-slate-400 mt-0.5">{summary}</p>
+        </div>
+        <span className="ml-auto h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: c }} />
+      </div>
+      <ul className="space-y-3 text-sm leading-6 text-slate-200/90">
+        {items.map((item) => (
+          <li key={item} className="flex gap-3 border-b border-white/8 pb-3 last:border-0 last:pb-0">
+            <span className="mt-2 h-1.5 w-1.5 flex-none rounded-full" style={{ backgroundColor: c }} />
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ProjectCard({ title, description, tools, outcome }: (typeof projects)[number]) {
+  return (
+    <div className="rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03))] p-6 backdrop-blur-2xl">
+      <div className="flex items-start justify-between gap-4 mb-4">
+        <div>
+          <p className="text-[0.62rem] font-semibold uppercase tracking-[0.34em] text-slate-400 mb-1">Project</p>
+          <h3 className="text-base font-semibold leading-snug text-white">{title}</h3>
+        </div>
+        <div className="rounded-full border border-white/10 bg-white/8 p-1.5 shrink-0">
+          <ArrowUpRight className="h-3.5 w-3.5 text-slate-300" />
+        </div>
+      </div>
+      <p className="text-sm leading-6 text-slate-300/90 mb-4">{description}</p>
+      <div className="flex flex-wrap gap-2 mb-5">
+        {tools.map((t) => (
+          <span key={t} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[0.62rem] font-medium uppercase tracking-[0.22em] text-slate-200">{t}</span>
+        ))}
+      </div>
+      <div className="rounded-2xl border border-white/8 bg-black/20 p-4">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-white/70" />
+          <span className="text-[0.62rem] font-semibold uppercase tracking-[0.26em] text-slate-500">Outcome</span>
+        </div>
+        <p className="text-sm leading-6 text-slate-300">{outcome}</p>
+      </div>
+    </div>
+  );
+}
+
+function ExperienceCard({ role, org, period, points }: (typeof experience)[number]) {
+  return (
+    <div className="rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03))] p-6 backdrop-blur-2xl">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+        <div>
+          <p className="text-[0.62rem] font-semibold uppercase tracking-[0.34em] text-slate-400 mb-1">Experience</p>
+          <h3 className="text-base font-semibold text-white">{role}</h3>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400"><MapPin className="h-3 w-3" />{org}</p>
+        </div>
+        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.26em] text-slate-400">{period}</span>
+      </div>
+      <ul className="space-y-3 text-sm leading-6 text-slate-300">
+        {points.map((p) => (
+          <li key={p} className="flex gap-3">
+            <span className="mt-2 h-1 w-1 flex-none rounded-full bg-white/70" />
+            {p}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ─── Contact panel content ───────────────────────────── */
+function ContactPanel() {
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
+      <div>
+        <SectionHeader idx="5" eyebrow="Contact" title="Open to roles and research conversations around aerodynamics." description="If the work involves flow modelling, performance analysis, or making technical ideas usable — this is the right place to reach me." />
+        <div className="mt-8 flex flex-wrap gap-3">
+          <a href="mailto:hello@abdulazeez.aero" className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-black hover:bg-slate-200 transition-all">
+            <Mail className="h-3.5 w-3.5" /> Send Email
+          </a>
+          <a href="https://linkedin.com/in/abdulazeez-aero" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-6 py-2.5 text-sm font-medium text-white hover:bg-white/10 transition-all">
+            <Linkedin className="h-3.5 w-3.5" /> LinkedIn
+          </a>
+          <a href="https://github.com" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-6 py-2.5 text-sm font-medium text-white hover:bg-white/10 transition-all">
+            <Github className="h-3.5 w-3.5" /> GitHub
+          </a>
+        </div>
+      </div>
+      <div className="flex flex-col gap-3">
+        {[
+          { label: "Email",    value: "hello@abdulazeez.aero",      href: "mailto:hello@abdulazeez.aero", icon: Mail     },
+          { label: "LinkedIn", value: "linkedin.com/in/abdulazeez", href: "https://linkedin.com",         icon: Linkedin },
+          { label: "GitHub",   value: "github.com/abdulazeez-aero", href: "https://github.com",           icon: Github   },
+          { label: "Resume",   value: "Download PDF",                href: "/Portfolio.docx",              icon: FileText },
+        ].map(({ label, value, href, icon: Icon }) => (
+          <a key={label} href={href}
+            download={label === "Resume"}
+            target={href.startsWith("http") ? "_blank" : undefined}
+            rel={href.startsWith("http") ? "noreferrer" : undefined}
+            className="group flex items-center justify-between gap-4 rounded-[24px] border border-white/10 bg-white/[0.055] px-5 py-4 transition-all hover:-translate-y-0.5 hover:border-white/16 hover:bg-white/[0.075]"
+          >
+            <div className="flex items-center gap-3">
+              <div className="rounded-xl border border-white/8 bg-white/8 p-2">
+                <Icon className="h-3.5 w-3.5 text-slate-200" />
+              </div>
+              <div>
+                <div className="text-[0.6rem] font-semibold uppercase tracking-[0.28em] text-slate-500">{label}</div>
+                <div className="mt-0.5 text-sm text-slate-200">{value}</div>
+              </div>
+            </div>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-slate-300 transition-colors" />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─── Main ────────────────────────────────────────────── */
+export default function App() {
+  const rootRef    = useRef<HTMLElement | null>(null);
+  const heroZoneRef = useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useReducedMotion();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const { scrollYProgress: heroProgress } = useScroll({
+    target: heroZoneRef,
+    offset: ["start start", "end end"],
+  });
+  const pipScale   = useTransform(heroProgress, [0.75, 0.95], [1, 0.22]);
+  const pipX       = useTransform(heroProgress, [0.75, 0.95], ["0%", "38vw"]);
+  const pipY       = useTransform(heroProgress, [0.75, 0.95], ["0%", "-38vh"]);
+  const pipRadius  = useTransform(heroProgress, [0.75, 0.95], [0, 20]);
+  const pipOpacity = useTransform(heroProgress, [0.92, 1.0], [1, 0]);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const lenis = new Lenis({ duration: 1.15, lerp: 0.08, smoothWheel: true, wheelMultiplier: 0.9 });
+    let frame = 0;
+    const raf = (t: number) => { lenis.raf(t); frame = window.requestAnimationFrame(raf); };
+    frame = window.requestAnimationFrame(raf);
+    return () => { window.cancelAnimationFrame(frame); lenis.destroy(); };
+  }, [reduceMotion]);
+
+  const { scrollYProgress } = useScroll({ target: rootRef, offset: ["start start", "end end"] });
+  const overallProgress = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.15 });
+
+  /* ── build panels ── */
+  const skillPanels = skillGroups.map((g) => <SkillCard key={g.title} {...g} />);
+
+  const projectPanels = projects.map((p) => <ProjectCard key={p.title} {...p} />);
+
+  const experiencePanels = experience.map((e) => <ExperienceCard key={e.role} {...e} />);
+
+  const contactPanels = [<ContactPanel key="contact" />];
+
+  return (
+    <main ref={rootRef} className="portfolio-shell relative isolate min-h-screen font-sans text-slate-100 bg-[#050608]">
+
+      {/* progress bar */}
+      <motion.div
+        className="fixed top-0 left-0 right-0 h-[2px] z-[100] origin-left bg-gradient-to-r from-cyan-300 via-violet-300 to-cyan-300"
+        style={{ scaleX: overallProgress }}
+      />
+
+      {/* NAV */}
+      <nav className="fixed inset-x-0 top-0 z-50">
+        <div className="mx-auto flex w-full items-center justify-between px-6 py-5 md:px-12 lg:px-16">
+          <a href="#top" className="flex items-center gap-1.5 focus:outline-none">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="white">
+              <path d="M12 2L2 22h4.5l2.25-5.5h6.5L17.5 22H22L12 2zm-1.25 11l2.25-5.5 2.25 5.5h-4.5z" />
+              <path d="M0 13h9v2H0z" fill="white" />
+            </svg>
+            <span className="font-display text-xl font-bold tracking-wide text-white sm:text-2xl mt-1">ZEEZ</span>
+          </a>
+          <div className="hidden items-center gap-8 md:flex text-sm font-medium">
+            {navItems.map((item) => (
+              <a key={item.label} href={item.href} className="text-slate-300 transition-colors duration-200 hover:text-white">{item.label}</a>
+            ))}
+          </div>
+          <div className="md:hidden">
+            <button type="button" aria-label="Toggle menu" onClick={() => setMobileMenuOpen((s) => !s)} className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-white/5">
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+          <div className="hidden items-center gap-3 md:flex">
+            <a href="#projects" className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm font-medium text-white hover:bg-white/10 hover:border-white/20">View Work</a>
+            <a href="mailto:hello@abdulazeez.aero" className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black hover:bg-slate-200">Hire Me</a>
+          </div>
+          {mobileMenuOpen && (
+            <div className="md:hidden absolute left-0 right-0 top-full z-40 bg-[#050608] border-t border-white/6">
+              <div className="flex flex-col gap-3 px-6 py-4">
+                {navItems.map((item) => (
+                  <a key={item.label} href={item.href} onClick={() => setMobileMenuOpen(false)} className="block py-2 text-slate-300 text-lg font-medium hover:text-white">{item.label}</a>
+                ))}
+                <div className="pt-3 border-t border-white/6">
+                  <a href="mailto:hello@abdulazeez.aero" className="block rounded-md bg-white px-4 py-2 text-sm font-semibold text-black text-center">Hire Me</a>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </nav>
+
+      {/* ═══ VIDEO HERO ZONE (unchanged) ═══ */}
+      <div id="top" ref={heroZoneRef} className="relative">
+
+        <div className="sticky top-0 h-screen w-full overflow-hidden -z-10" aria-hidden="true" style={{ marginBottom: "-100vh" }}>
+          <motion.div
+            className="absolute inset-0 origin-top-right"
+            style={{ scale: pipScale, x: pipX, y: pipY, borderRadius: pipRadius, opacity: pipOpacity, overflow: "hidden" }}
+          >
+            <video className="h-full w-full object-cover" src={heroVideo} autoPlay muted loop playsInline poster={heroImage} />
+            <div className="absolute inset-0 bg-black/50" />
+            <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#050608] to-transparent" />
+          </motion.div>
+        </div>
+
+        {/* hero */}
+        <section className="relative flex min-h-screen flex-col items-center justify-end pb-16 text-center sm:pb-24 lg:pb-28 px-4">
+          <div className="flex flex-col items-center gap-2 text-white/40 mb-2">
+            <span className="text-[0.6rem] uppercase tracking-[0.32em]">Scroll</span>
+            <motion.div animate={{ y: [0, 6, 0] }} transition={{ repeat: Infinity, duration: 1.6, ease: "easeInOut" }}>
+              <ChevronDown className="h-4 w-4" />
+            </motion.div>
+          </div>
+        </section>
+
+        {/* hero text */}
+        <section className="relative z-10 flex flex-col items-center justify-center px-4 pt-20 pb-20 text-center">
+          <motion.div
+            initial={reduceMotion ? undefined : { opacity: 0, y: 30 }}
+            whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-60px" }}
+            transition={{ duration: 0.9, ease: "easeOut" }}
+            className="flex flex-col items-center gap-4 w-full"
+          >
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[0.65rem] font-medium uppercase tracking-[0.28em] text-slate-300 backdrop-blur">
+              <MapPin className="h-3 w-3 text-cyan-300" /> Aerospace Engineer · Open to Work
+            </span>
+            <h1 className="text-5xl uppercase text-white sm:text-7xl md:text-8xl lg:text-[7.5rem] xl:text-[9rem] leading-none" style={{ fontFamily: "Prata", letterSpacing: "-0.02em" }}>
+              <ScrambleText text="ABDUL AZEEZ" />
+            </h1>
+            <div className="mt-2 flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10">
+              <span className="text-xl font-bold uppercase tracking-widest text-white sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl">
+                ENGINEER <span className="hidden sm:inline text-white/40">—</span>
+              </span>
+              <RotatingCuboid />
+            </div>
+            <div className="mt-12 flex flex-wrap items-center justify-center gap-8 sm:gap-14">
+              {stats.map((s) => (
+                <div key={s.label} className="flex flex-col items-center gap-1">
+                  <span className="text-2xl font-bold text-white sm:text-3xl">{s.value}</span>
+                  <span className="text-[0.62rem] font-semibold uppercase tracking-[0.28em] text-slate-400">{s.label}</span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        </section>
+
+        {/* about */}
+        <section id="about" className="relative z-10 mx-auto max-w-4xl px-4 py-24 sm:px-6 lg:px-8">
+          <motion.div
+            initial={reduceMotion ? undefined : { opacity: 0, y: 40 }}
+            whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+            className="flex flex-col gap-14"
+          >
+            <SectionHeader idx="1" eyebrow="About" title="A clear engineering story, not just a resume summary." />
+            <div className="space-y-7 text-lg font-normal leading-relaxed text-slate-300 sm:text-xl text-justify">
+              <p>I recently completed my undergraduate degree in Aerospace Engineering at BSA Crescent, graduating with a 9.0+ GPA and a focused interest in aerodynamic performance. My strengths are at the intersection of fluid mechanics, numerical modelling, and clear technical reporting.</p>
+              <p>I deliver validated simulation, efficient post-processing, and concise technical explanations that highlight the key trade-offs — prioritizing model fidelity and engineering correctness over presentation.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {[
+                { label: "Specialty", value: "Aerodynamics & performance analysis" },
+                { label: "Mindset",   value: "Research-led, concise, and validated" },
+                { label: "Output",    value: "Technical notes that are easy to trust" },
+              ].map(({ label, value }) => (
+                <div key={label} className="rounded-2xl border border-white/8 bg-white/[0.03] p-5 backdrop-blur">
+                  <div className="text-[0.62rem] font-bold uppercase tracking-widest text-slate-500">{label}</div>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-200">{value}</p>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <a href="#projects" className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-black transition-all hover:bg-slate-200">
+                See Projects <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+              <a href="mailto:hello@abdulazeez.aero" className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-6 py-2.5 text-sm font-medium text-white transition-all hover:bg-white/10">
+                Get in Touch <Mail className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </motion.div>
+        </section>
+
+      </div>
+      {/* ═══ VIDEO ZONE END ═══ */}
+
+      {/* ── HORIZONTAL SECTIONS ── */}
+      <HorizontalSection id="skills"   sectionName="Skills"      panels={skillPanels}      />
+      <HorizontalSection id="projects" sectionName="Projects"    panels={projectPanels}    />
+      <HorizontalSection id="research" sectionName="Experience"  panels={experiencePanels} />
+      <HorizontalSection id="contact"  sectionName="Contact"     panels={contactPanels}    />
+
+      {/* FOOTER */}
+      <footer className="border-t border-white/8 px-4 py-10 bg-[#050608]">
+        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+          <div className="flex items-center gap-2">
+            <Rocket className="h-4 w-4 text-cyan-300/60" />
+            <span className="font-medium">Abdul Azeez · Aerospace Engineering</span>
+          </div>
+          <div className="flex items-center gap-6">
+            {navItems.map((item) => (
+              <a key={item.label} href={item.href} className="hover:text-slate-300 transition-colors">{item.label}</a>
+            ))}
+          </div>
+        </div>
+      </footer>
+
+    </main>
+  );
+}
